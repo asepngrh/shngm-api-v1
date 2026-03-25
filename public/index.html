@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Shinigami Comic API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #0a0a0f;
+      --bg2:       #0f0f18;
+      --bg3:       #141420;
+      --surface:   #1a1a2e;
+      --border:    #252540;
+      --accent:    #e63946;
+      --accent2:   #ff6b6b;
+      --gold:      #ffd166;
+      --teal:      #06d6a0;
+      --blue:      #4cc9f0;
+      --muted:     #6b6b8a;
+      --text:      #e8e8f0;
+      --text2:     #a0a0c0;
+      --mono:      'JetBrains Mono', monospace;
+      --sans:      'Syne', sans-serif;
+      --jp:        'Noto Sans JP', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Grid bg ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.3;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative; z-index: 10;
+      border-bottom: 1px solid var(--border);
+      padding: 0 40px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+      background: rgba(10,10,15,0.9);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 18px; font-weight: 800; letter-spacing: -0.5px;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: 6px;
+      display: grid; place-items: center;
+      font-size: 16px;
+    }
+
+    .logo-sub {
+      font-size: 11px; font-weight: 400;
+      color: var(--muted); letter-spacing: 2px; text-transform: uppercase;
+      font-family: var(--mono);
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px; font-weight: 600;
+      background: rgba(230,57,70,0.15);
+      color: var(--accent2);
+      border: 1px solid rgba(230,57,70,0.3);
+      padding: 3px 10px; border-radius: 20px;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      position: relative; z-index: 1;
+      padding: 80px 40px 60px;
+      max-width: 1100px; margin: 0 auto;
+    }
+
+    .hero-tag {
+      font-family: var(--mono);
+      font-size: 11px; letter-spacing: 3px;
+      color: var(--accent); text-transform: uppercase;
+      margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .hero-tag::before {
+      content: '';
+      width: 24px; height: 1px; background: var(--accent);
+    }
+
+    .hero h1 {
+      font-size: clamp(40px, 6vw, 72px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 span {
+      color: var(--accent);
+      position: relative;
+    }
+
+    .jp-text {
+      font-family: var(var(--jp));
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+    }
+
+    .hero-desc {
+      font-size: 16px;
+      color: var(--text2);
+      max-width: 560px;
+      line-height: 1.7;
+      margin-bottom: 36px;
+    }
+
+    .hero-stats {
+      display: flex; gap: 32px; flex-wrap: wrap;
+    }
+
+    .stat {
+      display: flex; flex-direction: column; gap: 2px;
+    }
+
+    .stat-num {
+      font-size: 28px; font-weight: 800;
+      color: var(--text);
+      letter-spacing: -1px;
+    }
+
+    .stat-label {
+      font-size: 11px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 1.5px;
+      font-family: var(--mono);
+    }
+
+    /* ── Base URL banner ── */
+    .baseurl-banner {
+      position: relative; z-index: 1;
+      max-width: 1100px; margin: 0 auto 0;
+      padding: 0 40px 40px;
+    }
+
+    .baseurl-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--teal);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+
+    .baseurl-label {
+      font-family: var(--mono);
+      font-size: 11px; color: var(--teal);
+      text-transform: uppercase; letter-spacing: 2px;
+      margin-bottom: 4px;
+    }
+
+    .baseurl-val {
+      font-family: var(--mono);
+      font-size: 15px; color: var(--text);
+    }
+
+    /* ── Main layout ── */
+    .main {
+      position: relative; z-index: 1;
+      max-width: 1100px; margin: 0 auto;
+      padding: 0 40px 80px;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 32px;
+    }
+
+    /* ── Sidebar nav ── */
+    .sidebar {
+      position: sticky; top: 80px;
+      height: fit-content;
+    }
+
+    .nav-section {
+      margin-bottom: 24px;
+    }
+
+    .nav-title {
+      font-family: var(--mono);
+      font-size: 10px; letter-spacing: 2px;
+      color: var(--muted); text-transform: uppercase;
+      margin-bottom: 8px; padding-left: 4px;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px; color: var(--text2);
+      transition: all 0.15s;
+      border: 1px solid transparent;
+      text-decoration: none;
+    }
+
+    .nav-item:hover, .nav-item.active {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .nav-item.active { color: var(--accent2); }
+
+    .method-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-get { background: var(--teal); }
+    .dot-del { background: var(--accent); }
+
+    /* ── Endpoint cards ── */
+    .endpoints { display: flex; flex-direction: column; gap: 16px; }
+
+    .section-title {
+      font-size: 11px; letter-spacing: 3px;
+      color: var(--muted); text-transform: uppercase;
+      font-family: var(--mono);
+      padding: 24px 0 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: #35355a; }
+
+    .card-header {
+      padding: 16px 20px;
+      display: flex; align-items: flex-start; gap: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .method-badge {
+      font-family: var(--mono);
+      font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 4px;
+      flex-shrink: 0; margin-top: 1px;
+    }
+
+    .get  { background: rgba(6,214,160,0.15); color: var(--teal); border: 1px solid rgba(6,214,160,0.3); }
+    .del  { background: rgba(230,57,70,0.15); color: var(--accent2); border: 1px solid rgba(230,57,70,0.3); }
+
+    .card-path {
+      font-family: var(--mono);
+      font-size: 14px; color: var(--text);
+      flex: 1;
+    }
+
+    .path-param { color: var(--gold); }
+    .path-query { color: var(--muted); }
+
+    .card-desc {
+      font-size: 13px; color: var(--text2);
+      margin-top: 4px;
+    }
+
+    .card-toggle {
+      color: var(--muted); font-size: 18px;
+      transition: transform 0.2s;
+      margin-left: auto; flex-shrink: 0;
+    }
+
+    .card.open .card-toggle { transform: rotate(180deg); }
+
+    .card-body {
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+
+    .card.open .card-body { display: block; }
+
+    /* ── URL copy box ── */
+    .url-box {
+      margin: 16px 20px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex; align-items: center;
+      overflow: hidden;
+    }
+
+    .url-method {
+      font-family: var(--mono);
+      font-size: 11px; font-weight: 600;
+      padding: 10px 12px;
+      background: rgba(6,214,160,0.1);
+      color: var(--teal);
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .url-text {
+      font-family: var(--mono);
+      font-size: 12px; color: var(--text2);
+      padding: 10px 12px;
+      flex: 1; overflow: hidden;
+      white-space: nowrap; text-overflow: ellipsis;
+    }
+
+    .url-text .base { color: var(--muted); }
+    .url-text .path { color: var(--text); }
+    .url-text .qs { color: var(--gold); }
+
+    .copy-btn {
+      padding: 10px 14px;
+      background: none; border: none;
+      color: var(--muted); cursor: pointer;
+      transition: color 0.15s;
+      font-size: 14px;
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: 11px;
+      border-left: 1px solid var(--border);
+    }
+
+    .copy-btn:hover { color: var(--teal); }
+    .copy-btn.copied { color: var(--teal); }
+
+    /* ── Params table ── */
+    .params-section { padding: 0 20px 16px; }
+
+    .params-title {
+      font-family: var(--mono);
+      font-size: 10px; letter-spacing: 2px;
+      color: var(--muted); text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .params-table {
+      width: 100%; border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .params-table th {
+      font-family: var(--mono);
+      font-size: 10px; letter-spacing: 1px;
+      color: var(--muted); text-transform: uppercase;
+      text-align: left; padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .params-table td {
+      padding: 8px 8px;
+      border-bottom: 1px solid rgba(37,37,64,0.5);
+      color: var(--text2); vertical-align: top;
+    }
+
+    .params-table td:first-child {
+      font-family: var(--mono);
+      color: var(--gold); font-size: 12px;
+    }
+
+    .params-table td:nth-child(2) {
+      font-family: var(--mono);
+      color: var(--blue); font-size: 11px;
+    }
+
+    .tag-opt {
+      display: inline-block;
+      font-size: 9px; padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(107,107,138,0.2);
+      color: var(--muted); font-family: var(--mono);
+      vertical-align: middle; margin-left: 4px;
+    }
+
+    /* ── JSON preview ── */
+    .json-section { padding: 0 20px 20px; }
+
+    .json-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .json-title {
+      font-family: var(--mono);
+      font-size: 10px; letter-spacing: 2px;
+      color: var(--muted); text-transform: uppercase;
+    }
+
+    .copy-json-btn {
+      font-family: var(--mono);
+      font-size: 10px; color: var(--muted);
+      background: none; border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 4px;
+      cursor: pointer; transition: all 0.15s;
+    }
+
+    .copy-json-btn:hover { color: var(--teal); border-color: var(--teal); }
+
+    .json-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .j-key    { color: #79b8ff; }
+    .j-str    { color: #9ecbff; }
+    .j-num    { color: var(--gold); }
+    .j-bool   { color: var(--accent2); }
+    .j-null   { color: var(--muted); }
+    .j-punct  { color: #555572; }
+    .j-comment { color: var(--muted); font-style: italic; }
+
+    /* ── Try it ── */
+    .try-section { padding: 0 20px 20px; }
+
+    .try-title {
+      font-family: var(--mono);
+      font-size: 10px; letter-spacing: 2px;
+      color: var(--muted); text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .try-input-row {
+      display: flex; gap: 8px;
+    }
+
+    .try-input {
+      flex: 1;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      outline: none;
+    }
+
+    .try-input:focus { border-color: var(--accent); }
+
+    .try-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none; border-radius: 6px;
+      padding: 8px 16px;
+      font-family: var(--mono); font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .try-btn:hover { opacity: 0.85; }
+    .try-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .try-result {
+      margin-top: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono); font-size: 12px;
+      max-height: 300px; overflow: auto;
+      display: none; white-space: pre; line-height: 1.6;
+    }
+
+    .try-result.show { display: block; }
+    .try-result.error { border-color: rgba(230,57,70,0.4); color: var(--accent2); }
+
+    /* ── Footer ── */
+    footer {
+      position: relative; z-index: 1;
+      border-top: 1px solid var(--border);
+      padding: 24px 40px;
+      text-align: center;
+      font-size: 12px; color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    footer span { color: var(--accent2); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--teal);
+      color: var(--teal);
+      font-family: var(--mono); font-size: 12px;
+      padding: 10px 18px; border-radius: 8px;
+      z-index: 1000;
+      transform: translateY(20px); opacity: 0;
+      transition: all 0.25s;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      header { padding: 0 20px; }
+      .hero, .baseurl-banner, .main { padding-left: 20px; padding-right: 20px; }
+      .main { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card { animation: fadeUp 0.3s ease both; }
+    .card:nth-child(1)  { animation-delay: 0.05s; }
+    .card:nth-child(2)  { animation-delay: 0.10s; }
+    .card:nth-child(3)  { animation-delay: 0.15s; }
+    .card:nth-child(4)  { animation-delay: 0.20s; }
+    .card:nth-child(5)  { animation-delay: 0.25s; }
+    .card:nth-child(6)  { animation-delay: 0.30s; }
+    .card:nth-child(7)  { animation-delay: 0.35s; }
+    .card:nth-child(8)  { animation-delay: 0.40s; }
+    .card:nth-child(9)  { animation-delay: 0.45s; }
+    .card:nth-child(10) { animation-delay: 0.50s; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🍥</div>
+    <div>
+      <div>Shinigami API</div>
+      <div class="logo-sub">Comic · REST · v2.0</div>
+    </div>
+  </div>
+  <div class="badge">api.shngm.io</div>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-tag">Unofficial REST API</div>
+  <div class="jp-text">死神コミック API ドキュメント</div>
+  <h1>Komik API<br><span>Dokumentasi</span></h1>
+  <p class="hero-desc">
+    REST API unofficial untuk <strong>c.shinigami.asia</strong>.
+    Menggunakan internal API <code style="font-family:var(--mono);color:var(--teal);font-size:13px">api.shngm.io</code> — tidak scraping HTML, lebih cepat &amp; stabil.
+  </p>
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-num">14</div><div class="stat-label">Endpoints</div></div>
+    <div class="stat"><div class="stat-num">JSON</div><div class="stat-label">Format</div></div>
+    <div class="stat"><div class="stat-num">CORS</div><div class="stat-label">Enabled</div></div>
+    <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Free</div></div>
+  </div>
+</section>
+
+<!-- Base URL -->
+<div class="baseurl-banner">
+  <div class="baseurl-box">
+    <div>
+      <div class="baseurl-label">Base URL</div>
+      <div class="baseurl-val" id="baseurl-display">http://localhost:3000</div>
+    </div>
+    <button class="copy-btn" onclick="copyBaseUrl(this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Copy URL
+    </button>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="nav-section">
+      <div class="nav-title">Umum</div>
+      <a class="nav-item active" href="#info"><span class="method-dot dot-get"></span> Info API</a>
+      <a class="nav-item" href="#health"><span class="method-dot dot-get"></span> Health</a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-title">Manga List</div>
+      <a class="nav-item" href="#terbaru"><span class="method-dot dot-get"></span> Terbaru</a>
+      <a class="nav-item" href="#rekomendasi"><span class="method-dot dot-get"></span> Rekomendasi</a>
+      <a class="nav-item" href="#populer"><span class="method-dot dot-get"></span> Populer</a>
+      <a class="nav-item" href="#search"><span class="method-dot dot-get"></span> Search</a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-title">Detail</div>
+      <a class="nav-item" href="#detail"><span class="method-dot dot-get"></span> Komik Detail</a>
+      <a class="nav-item" href="#chapters"><span class="method-dot dot-get"></span> Chapter List</a>
+      <a class="nav-item" href="#chapter-images"><span class="method-dot dot-get"></span> Chapter Images</a>
+      <a class="nav-item" href="#notice"><span class="method-dot dot-get"></span> Notice</a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-title">Metadata</div>
+      <a class="nav-item" href="#genre"><span class="method-dot dot-get"></span> Genre</a>
+      <a class="nav-item" href="#format"><span class="method-dot dot-get"></span> Format</a>
+      <a class="nav-item" href="#type"><span class="method-dot dot-get"></span> Type</a>
+      <a class="nav-item" href="#author"><span class="method-dot dot-get"></span> Author</a>
+      <a class="nav-item" href="#artist"><span class="method-dot dot-get"></span> Artist</a>
+    </div>
+  </nav>
+
+  <!-- Endpoints -->
+  <div class="endpoints">
+
+    <!-- ── Umum ── -->
+    <div class="section-title" id="info">Umum</div>
+
+    <!-- Info -->
+    <div class="card" id="card-info">
+      <div class="card-header" onclick="toggleCard('info')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/</div>
+          <div class="card-desc">Info API, versi, dan daftar semua endpoint</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-info"></span><span class="path">/</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-info', '/', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="json-section">
+          <div class="json-header">
+            <span class="json-title">Response Format</span>
+            <button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button>
+          </div>
+          <div class="json-block" id="json-info"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"name"</span><span class="j-punct">:</span> <span class="j-str">"🍥 Shinigami Comic API"</span><span class="j-punct">,</span>
+  <span class="j-key">"version"</span><span class="j-punct">:</span> <span class="j-str">"2.0.0"</span><span class="j-punct">,</span>
+  <span class="j-key">"powered_by"</span><span class="j-punct">:</span> <span class="j-str">"api.shngm.io"</span><span class="j-punct">,</span>
+  <span class="j-key">"endpoints"</span><span class="j-punct">:</span> <span class="j-punct">{ ... }</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-info" value="/" readonly>
+            <button class="try-btn" onclick="tryApi('try-info', 'result-info')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-info"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Health -->
+    <div class="card" id="card-health">
+      <div class="card-header" onclick="toggleCard('health')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/health</div>
+          <div class="card-desc">Status server, uptime, dan statistik cache</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-health"></span><span class="path">/health</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-health', '/health', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"uptime"</span><span class="j-punct">:</span> <span class="j-num">3724.5</span><span class="j-punct">,</span>  <span class="j-comment">// detik</span>
+  <span class="j-key">"timestamp"</span><span class="j-punct">:</span> <span class="j-str">"2025-01-01T00:00:00.000Z"</span><span class="j-punct">,</span>
+  <span class="j-key">"cache"</span><span class="j-punct">:</span> <span class="j-punct">{ ... }</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-health" value="/health" readonly>
+            <button class="try-btn" onclick="tryApi('try-health', 'result-health')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-health"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Manga List ── -->
+    <div class="section-title" id="terbaru" style="padding-top:32px">Manga List</div>
+
+    <!-- Terbaru -->
+    <div class="card" id="card-terbaru">
+      <div class="card-header" onclick="toggleCard('terbaru')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/terbaru<span class="path-query">?page=1&page_size=24</span></div>
+          <div class="card-desc">Daftar komik terbaru berdasarkan update</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-terbaru"></span><span class="path">/terbaru</span><span class="qs">?page=1&page_size=24</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-terbaru', '/terbaru?page=1&page_size=24', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="params-section">
+          <div class="params-title">Query Parameters</div>
+          <table class="params-table">
+            <tr><th>Param</th><th>Type</th><th>Default</th><th>Keterangan</th></tr>
+            <tr><td>page</td><td>number</td><td>1</td><td>Nomor halaman</td></tr>
+            <tr><td>page_size</td><td>number</td><td>24</td><td>Jumlah item per halaman (max 48)</td></tr>
+          </table>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"page"</span><span class="j-punct">:</span> <span class="j-num">1</span><span class="j-punct">,</span>
+  <span class="j-key">"pageSize"</span><span class="j-punct">:</span> <span class="j-num">24</span><span class="j-punct">,</span>
+  <span class="j-key">"hasNext"</span><span class="j-punct">:</span> <span class="j-bool">true</span><span class="j-punct">,</span>
+  <span class="j-key">"hasPrev"</span><span class="j-punct">:</span> <span class="j-bool">false</span><span class="j-punct">,</span>
+  <span class="j-key">"total"</span><span class="j-punct">:</span> <span class="j-num">240</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">[</span>
+    <span class="j-punct">{</span>
+      <span class="j-key">"id"</span><span class="j-punct">:</span> <span class="j-str">"05bbcbc4-56a6-47e6-ac36-1d482339a322"</span><span class="j-punct">,</span>
+      <span class="j-key">"title"</span><span class="j-punct">:</span> <span class="j-str">"Solo Leveling"</span><span class="j-punct">,</span>
+      <span class="j-key">"slug"</span><span class="j-punct">:</span> <span class="j-str">"solo-leveling"</span><span class="j-punct">,</span>
+      <span class="j-key">"cover"</span><span class="j-punct">:</span> <span class="j-str">"https://cdn.shinigami.asia/..."</span><span class="j-punct">,</span>
+      <span class="j-key">"type"</span><span class="j-punct">:</span> <span class="j-str">"project"</span><span class="j-punct">,</span>
+      <span class="j-key">"format"</span><span class="j-punct">:</span> <span class="j-str">"manhwa"</span><span class="j-punct">,</span>
+      <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"Completed"</span><span class="j-punct">,</span>
+      <span class="j-key">"rating"</span><span class="j-punct">:</span> <span class="j-str">"9.5"</span><span class="j-punct">,</span>
+      <span class="j-key">"latestChapter"</span><span class="j-punct">:</span> <span class="j-str">"Chapter 179"</span><span class="j-punct">,</span>
+      <span class="j-key">"updatedAt"</span><span class="j-punct">:</span> <span class="j-str">"2024-01-15T10:00:00Z"</span>
+    <span class="j-punct">}</span>
+  <span class="j-punct">]</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-terbaru" value="/terbaru?page=1&page_size=10">
+            <button class="try-btn" onclick="tryApi('try-terbaru', 'result-terbaru')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-terbaru"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rekomendasi -->
+    <div class="card" id="card-rekomendasi">
+      <div class="card-header" onclick="toggleCard('rekomendasi')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/rekomendasi<span class="path-query">?format=manhwa&page=1</span></div>
+          <div class="card-desc">Komik yang sedang direkomendasikan</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-rekomendasi"></span><span class="path">/rekomendasi</span><span class="qs">?format=manhwa&page=1</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-rekomendasi', '/rekomendasi?format=manhwa&page=1', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="params-section">
+          <div class="params-title">Query Parameters</div>
+          <table class="params-table">
+            <tr><th>Param</th><th>Type</th><th>Default</th><th>Keterangan</th></tr>
+            <tr><td>format</td><td>string</td><td>manhwa</td><td><code>manhwa</code> | <code>manga</code> | <code>manhua</code></td></tr>
+            <tr><td>page</td><td>number</td><td>1</td><td>Nomor halaman</td></tr>
+            <tr><td>page_size</td><td>number</td><td>10</td><td>Jumlah item</td></tr>
+          </table>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"format"</span><span class="j-punct">:</span> <span class="j-str">"manhwa"</span><span class="j-punct">,</span>
+  <span class="j-key">"page"</span><span class="j-punct">:</span> <span class="j-num">1</span><span class="j-punct">,</span>
+  <span class="j-key">"hasNext"</span><span class="j-punct">:</span> <span class="j-bool">false</span><span class="j-punct">,</span>
+  <span class="j-key">"total"</span><span class="j-punct">:</span> <span class="j-num">10</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">[ ... ]</span>  <span class="j-comment">// sama dengan /terbaru</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-rekomendasi" value="/rekomendasi?format=manhwa&page=1">
+            <button class="try-btn" onclick="tryApi('try-rekomendasi', 'result-rekomendasi')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-rekomendasi"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Populer -->
+    <div class="card" id="card-populer">
+      <div class="card-header" onclick="toggleCard('populer')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/populer<span class="path-query">?filter=daily&page=1</span></div>
+          <div class="card-desc">Komik populer / trending berdasarkan rentang waktu</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-populer"></span><span class="path">/populer</span><span class="qs">?filter=daily&page=1</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-populer', '/populer?filter=daily&page=1', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="params-section">
+          <div class="params-title">Query Parameters</div>
+          <table class="params-table">
+            <tr><th>Param</th><th>Type</th><th>Default</th><th>Keterangan</th></tr>
+            <tr><td>filter</td><td>string</td><td>daily</td><td><code>daily</code> | <code>weekly</code> | <code>monthly</code></td></tr>
+            <tr><td>page</td><td>number</td><td>1</td><td>Nomor halaman</td></tr>
+            <tr><td>page_size</td><td>number</td><td>10</td><td>Jumlah item</td></tr>
+          </table>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"filter"</span><span class="j-punct">:</span> <span class="j-str">"daily"</span><span class="j-punct">,</span>
+  <span class="j-key">"page"</span><span class="j-punct">:</span> <span class="j-num">1</span><span class="j-punct">,</span>
+  <span class="j-key">"total"</span><span class="j-punct">:</span> <span class="j-num">10</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">[ ... ]</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-populer" value="/populer?filter=daily&page=1">
+            <button class="try-btn" onclick="tryApi('try-populer', 'result-populer')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-populer"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div class="card" id="card-search">
+      <div class="card-header" onclick="toggleCard('search')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/search<span class="path-query">?q=&format=&genre=&sort=latest</span></div>
+          <div class="card-desc">Cari dan filter komik dengan berbagai parameter</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-search"></span><span class="path">/search</span><span class="qs">?q=solo+leveling</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-search', '/search?q=solo+leveling', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="params-section">
+          <div class="params-title">Query Parameters</div>
+          <table class="params-table">
+            <tr><th>Param</th><th>Type</th><th>Default</th><th>Keterangan</th></tr>
+            <tr><td>q <span class="tag-opt">optional</span></td><td>string</td><td>""</td><td>Keyword pencarian</td></tr>
+            <tr><td>format <span class="tag-opt">optional</span></td><td>string</td><td>""</td><td><code>manhwa</code> | <code>manga</code> | <code>manhua</code></td></tr>
+            <tr><td>type <span class="tag-opt">optional</span></td><td>string</td><td>""</td><td>Tipe komik (dari <code>/type</code>)</td></tr>
+            <tr><td>status <span class="tag-opt">optional</span></td><td>string</td><td>""</td><td><code>ongoing</code> | <code>completed</code></td></tr>
+            <tr><td>genre <span class="tag-opt">optional</span></td><td>string</td><td>""</td><td>Slug genre, pisah koma: <code>action,romance</code></td></tr>
+            <tr><td>genre_include_mode</td><td>string</td><td>or</td><td><code>or</code> | <code>and</code></td></tr>
+            <tr><td>sort</td><td>string</td><td>latest</td><td>Field sort</td></tr>
+            <tr><td>sort_order</td><td>string</td><td>desc</td><td><code>asc</code> | <code>desc</code></td></tr>
+            <tr><td>page</td><td>number</td><td>1</td><td>Nomor halaman</td></tr>
+            <tr><td>page_size</td><td>number</td><td>24</td><td>Jumlah item</td></tr>
+          </table>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"query"</span><span class="j-punct">:</span> <span class="j-punct">{</span>
+    <span class="j-key">"q"</span><span class="j-punct">:</span> <span class="j-str">"solo leveling"</span><span class="j-punct">,</span>
+    <span class="j-key">"format"</span><span class="j-punct">:</span> <span class="j-str">""</span><span class="j-punct">,</span>
+    <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">""</span><span class="j-punct">,</span>
+    <span class="j-key">"sort"</span><span class="j-punct">:</span> <span class="j-str">"latest"</span>
+  <span class="j-punct">},</span>
+  <span class="j-key">"page"</span><span class="j-punct">:</span> <span class="j-num">1</span><span class="j-punct">,</span>
+  <span class="j-key">"total"</span><span class="j-punct">:</span> <span class="j-num">3</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">[ ... ]</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-search" value="/search?q=solo+leveling&page=1">
+            <button class="try-btn" onclick="tryApi('try-search', 'result-search')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-search"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Detail ── -->
+    <div class="section-title" id="detail" style="padding-top:32px">Detail Komik</div>
+
+    <!-- Komik Detail -->
+    <div class="card" id="card-detail">
+      <div class="card-header" onclick="toggleCard('detail')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/komik/<span class="path-param">:uuid</span></div>
+          <div class="card-desc">Detail lengkap komik berdasarkan UUID</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-detail"></span><span class="path">/komik/<span style="color:var(--gold)">05bbcbc4-56a6-47e6-ac36-1d482339a322</span></span></span>
+          <button class="copy-btn" onclick="copyUrl('base-detail', '/komik/05bbcbc4-56a6-47e6-ac36-1d482339a322', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="params-section">
+          <div class="params-title">Path Parameters</div>
+          <table class="params-table">
+            <tr><th>Param</th><th>Type</th><th>Keterangan</th></tr>
+            <tr><td>uuid</td><td>string</td><td>UUID komik — didapat dari response <code>/terbaru</code>, <code>/search</code>, dll</td></tr>
+          </table>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">{</span>
+    <span class="j-key">"id"</span><span class="j-punct">:</span> <span class="j-str">"05bbcbc4-56a6-47e6-ac36-1d482339a322"</span><span class="j-punct">,</span>
+    <span class="j-key">"title"</span><span class="j-punct">:</span> <span class="j-str">"Solo Leveling"</span><span class="j-punct">,</span>
+    <span class="j-key">"slug"</span><span class="j-punct">:</span> <span class="j-str">"solo-leveling"</span><span class="j-punct">,</span>
+    <span class="j-key">"cover"</span><span class="j-punct">:</span> <span class="j-str">"https://cdn.shinigami.asia/..."</span><span class="j-punct">,</span>
+    <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"Completed"</span><span class="j-punct">,</span>
+    <span class="j-key">"format"</span><span class="j-punct">:</span> <span class="j-str">"manhwa"</span><span class="j-punct">,</span>
+    <span class="j-key">"rating"</span><span class="j-punct">:</span> <span class="j-str">"9.5"</span><span class="j-punct">,</span>
+    <span class="j-key">"description"</span><span class="j-punct">:</span> <span class="j-str">"10 tahun yang lalu, portal misterius..."</span><span class="j-punct">,</span>
+    <span class="j-key">"author"</span><span class="j-punct">:</span> <span class="j-str">"Chugong"</span><span class="j-punct">,</span>
+    <span class="j-key">"artist"</span><span class="j-punct">:</span> <span class="j-str">"DUBU"</span><span class="j-punct">,</span>
+    <span class="j-key">"genres"</span><span class="j-punct">:</span> <span class="j-punct">[</span><span class="j-str">"Action"</span><span class="j-punct">,</span> <span class="j-str">"Fantasy"</span><span class="j-punct">],</span>
+    <span class="j-key">"totalChapters"</span><span class="j-punct">:</span> <span class="j-num">179</span>
+  <span class="j-punct">}</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It — Ganti UUID dengan milik komik yang ingin dicek</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-detail" value="/komik/05bbcbc4-56a6-47e6-ac36-1d482339a322">
+            <button class="try-btn" onclick="tryApi('try-detail', 'result-detail')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-detail"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter List -->
+    <div class="card" id="card-chapters">
+      <div class="card-header" onclick="toggleCard('chapters')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/komik/<span class="path-param">:uuid</span>/chapters<span class="path-query">?page=1&sort_order=desc</span></div>
+          <div class="card-desc">Daftar chapter dari suatu komik dengan pagination</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-chapters"></span><span class="path">/komik/<span style="color:var(--gold)">:uuid</span>/chapters</span><span class="qs">?page=1&sort_order=desc</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-chapters', '/komik/05bbcbc4-56a6-47e6-ac36-1d482339a322/chapters?page=1&sort_order=desc', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="params-section">
+          <div class="params-title">Parameters</div>
+          <table class="params-table">
+            <tr><th>Param</th><th>Type</th><th>Default</th><th>Keterangan</th></tr>
+            <tr><td>uuid <span style="color:var(--accent2);font-size:10px">path</span></td><td>string</td><td>—</td><td>UUID komik</td></tr>
+            <tr><td>page</td><td>number</td><td>1</td><td>Nomor halaman</td></tr>
+            <tr><td>page_size</td><td>number</td><td>24</td><td>Jumlah chapter per halaman</td></tr>
+            <tr><td>sort_order</td><td>string</td><td>desc</td><td><code>asc</code> | <code>desc</code></td></tr>
+          </table>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"mangaId"</span><span class="j-punct">:</span> <span class="j-str">"05bbcbc4-..."</span><span class="j-punct">,</span>
+  <span class="j-key">"page"</span><span class="j-punct">:</span> <span class="j-num">1</span><span class="j-punct">,</span>
+  <span class="j-key">"hasNext"</span><span class="j-punct">:</span> <span class="j-bool">true</span><span class="j-punct">,</span>
+  <span class="j-key">"total"</span><span class="j-punct">:</span> <span class="j-num">179</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">[</span>
+    <span class="j-punct">{</span>
+      <span class="j-key">"id"</span><span class="j-punct">:</span> <span class="j-str">"chapter-uuid-disini"</span><span class="j-punct">,</span>
+      <span class="j-key">"title"</span><span class="j-punct">:</span> <span class="j-str">"Chapter 179"</span><span class="j-punct">,</span>
+      <span class="j-key">"chapterNumber"</span><span class="j-punct">:</span> <span class="j-num">179</span><span class="j-punct">,</span>
+      <span class="j-key">"date"</span><span class="j-punct">:</span> <span class="j-str">"2021-12-29T00:00:00Z"</span>
+    <span class="j-punct">}</span>
+  <span class="j-punct">]</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-chapters" value="/komik/05bbcbc4-56a6-47e6-ac36-1d482339a322/chapters?page=1">
+            <button class="try-btn" onclick="tryApi('try-chapters', 'result-chapters')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-chapters"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter Images -->
+    <div class="card" id="card-chapter-images">
+      <div class="card-header" onclick="toggleCard('chapter-images')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/chapter/<span class="path-param">:chapterId</span></div>
+          <div class="card-desc">Semua URL gambar dalam satu chapter</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-chapter-images"></span><span class="path">/chapter/<span style="color:var(--gold)">:chapterId</span></span></span>
+          <button class="copy-btn" onclick="copyUrl('base-chapter-images', '/chapter/CHAPTER-UUID-DISINI', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">{</span>
+    <span class="j-key">"id"</span><span class="j-punct">:</span> <span class="j-str">"chapter-uuid"</span><span class="j-punct">,</span>
+    <span class="j-key">"title"</span><span class="j-punct">:</span> <span class="j-str">"Chapter 1"</span><span class="j-punct">,</span>
+    <span class="j-key">"chapterNumber"</span><span class="j-punct">:</span> <span class="j-num">1</span><span class="j-punct">,</span>
+    <span class="j-key">"prevChapterId"</span><span class="j-punct">:</span> <span class="j-null">null</span><span class="j-punct">,</span>
+    <span class="j-key">"nextChapterId"</span><span class="j-punct">:</span> <span class="j-str">"next-uuid"</span><span class="j-punct">,</span>
+    <span class="j-key">"totalImages"</span><span class="j-punct">:</span> <span class="j-num">52</span><span class="j-punct">,</span>
+    <span class="j-key">"images"</span><span class="j-punct">:</span> <span class="j-punct">[</span>
+      <span class="j-str">"https://cdn.shinigami.asia/.../001.jpg"</span><span class="j-punct">,</span>
+      <span class="j-str">"https://cdn.shinigami.asia/.../002.jpg"</span>
+    <span class="j-punct">]</span>
+  <span class="j-punct">}</span>
+<span class="j-punct">}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notice -->
+    <div class="card" id="card-notice">
+      <div class="card-header" onclick="toggleCard('notice')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/komik/<span class="path-param">:uuid</span>/notice</div>
+          <div class="card-desc">Pengumuman / notice terkait komik</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-notice"></span><span class="path">/komik/<span style="color:var(--gold)">:uuid</span>/notice</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-notice', '/komik/05bbcbc4-56a6-47e6-ac36-1d482339a322/notice', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Metadata ── -->
+    <div class="section-title" id="genre" style="padding-top:32px">Metadata</div>
+
+    <!-- Genre -->
+    <div class="card" id="card-genre">
+      <div class="card-header" onclick="toggleCard('genre')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/genre</div>
+          <div class="card-desc">Daftar semua genre yang tersedia</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div class="url-box">
+          <span class="url-method">GET</span>
+          <span class="url-text"><span class="base" id="base-genre"></span><span class="path">/genre</span></span>
+          <button class="copy-btn" onclick="copyUrl('base-genre', '/genre', this)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+          </button>
+        </div>
+        <div class="json-section">
+          <div class="json-header"><span class="json-title">Response Format</span><button class="copy-json-btn" onclick="copyJson(this)">Copy JSON</button></div>
+          <div class="json-block"
+><span class="j-punct">{</span>
+  <span class="j-key">"status"</span><span class="j-punct">:</span> <span class="j-str">"success"</span><span class="j-punct">,</span>
+  <span class="j-key">"total"</span><span class="j-punct">:</span> <span class="j-num">28</span><span class="j-punct">,</span>
+  <span class="j-key">"data"</span><span class="j-punct">:</span> <span class="j-punct">[</span>
+    <span class="j-punct">{</span>
+      <span class="j-key">"id"</span><span class="j-punct">:</span> <span class="j-str">"genre-uuid"</span><span class="j-punct">,</span>
+      <span class="j-key">"name"</span><span class="j-punct">:</span> <span class="j-str">"Action"</span><span class="j-punct">,</span>
+      <span class="j-key">"slug"</span><span class="j-punct">:</span> <span class="j-str">"action"</span>
+    <span class="j-punct">}</span>
+  <span class="j-punct">]</span>
+<span class="j-punct">}</span></div>
+        </div>
+        <div class="try-section">
+          <div class="try-title">Try It</div>
+          <div class="try-input-row">
+            <input class="try-input" id="try-genre" value="/genre" readonly>
+            <button class="try-btn" onclick="tryApi('try-genre', 'result-genre')">▶ Run</button>
+          </div>
+          <div class="try-result" id="result-genre"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Format, Type, Author, Artist (ringkas) -->
+    <div class="card" id="card-format">
+      <div class="card-header" onclick="toggleCard('format')">
+        <span class="method-badge get">GET</span>
+        <div>
+          <div class="card-path">/format <span style="color:var(--muted);font-size:12px">·</span> /type <span style="color:var(--muted);font-size:12px">·</span> /author<span class="path-query">?q=</span> <span style="color:var(--muted);font-size:12px">·</span> /artist<span class="path-query">?q=</span></div>
+          <div class="card-desc">Data referensi: format, tipe, penulis, dan ilustrator</div>
+        </div>
+        <span class="card-toggle">⌄</span>
+      </div>
+      <div class="card-body">
+        <div style="padding: 16px 20px; display:flex; flex-direction:column; gap:10px;">
+          <!-- Format -->
+          <div class="url-box">
+            <span class="url-method">GET</span>
+            <span class="url-text"><span class="base fmt-base"></span><span class="path">/format</span></span>
+            <button class="copy-btn" onclick="copyPath('/format', this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
+          </div>
+          <!-- Type -->
+          <div class="url-box">
+            <span class="url-method">GET</span>
+            <span class="url-text"><span class="base fmt-base"></span><span class="path">/type</span></span>
+            <button class="copy-btn" onclick="copyPath('/type', this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
+          </div>
+          <!-- Author -->
+          <div class="url-box">
+            <span class="url-method">GET</span>
+            <span class="url-text"><span class="base fmt-base"></span><span class="path">/author</span><span class="qs">?q=oda</span></span>
+            <button class="copy-btn" onclick="copyPath('/author?q=oda', this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
+          </div>
+          <!-- Artist -->
+          <div class="url-box">
+            <span class="url-method">GET</span>
+            <span class="url-text"><span class="base fmt-base"></span><span class="path">/artist</span><span class="qs">?q=dubu</span></span>
+            <button class="copy-btn" onclick="copyPath('/artist?q=dubu', this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
+          </div>
+          <!-- Try format -->
+          <div class="try-section" style="padding:0; margin-top:8px;">
+            <div class="try-title">Try It</div>
+            <div class="try-input-row">
+              <input class="try-input" id="try-format" value="/format" readonly>
+              <button class="try-btn" onclick="tryApi('try-format', 'result-format')">▶ Run</button>
+            </div>
+            <div class="try-result" id="result-format"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /endpoints -->
+</div><!-- /main -->
+
+<footer>
+  Shinigami Comic API &mdash; Powered by <span>api.shngm.io</span> &mdash; Unofficial &mdash; MIT License
+</footer>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Base URL detection ──────────────────────────────────────────────────────
+  const BASE = window.location.origin + '/api';
+
+  function fillBase() {
+    document.querySelectorAll('[id^="base-"], .fmt-base').forEach(el => {
+      el.textContent = BASE;
+    });
+    document.getElementById('baseurl-display').textContent = BASE;
+  }
+
+  fillBase();
+
+  // ── Toggle card ─────────────────────────────────────────────────────────────
+  function toggleCard(id) {
+    const card = document.getElementById('card-' + id);
+    card.classList.toggle('open');
+    document.querySelectorAll('.nav-item').forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + id);
+    });
+  }
+
+  // ── Copy helpers ────────────────────────────────────────────────────────────
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function copyBaseUrl(btn) {
+    navigator.clipboard.writeText(BASE).then(() => {
+      btn.textContent = '✓ Copied!';
+      setTimeout(() => { btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy URL`; }, 1500);
+      showToast('✓ Base URL disalin!');
+    });
+  }
+
+  function copyUrl(baseId, path, btn) {
+    const url = BASE + path;
+    navigator.clipboard.writeText(url).then(() => {
+      btn.classList.add('copied');
+      btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+      showToast('✓ URL disalin!');
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy`;
+      }, 1500);
+    });
+  }
+
+  function copyPath(path, btn) {
+    const url = BASE + path;
+    navigator.clipboard.writeText(url).then(() => {
+      btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+      showToast('✓ URL disalin!');
+      setTimeout(() => { btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy`; }, 1500);
+    });
+  }
+
+  function copyJson(btn) {
+    const block = btn.closest('.json-section').querySelector('.json-block');
+    const text = block.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '✓ Copied!';
+      showToast('✓ JSON disalin!');
+      setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1500);
+    });
+  }
+
+  // ── Try It ──────────────────────────────────────────────────────────────────
+  async function tryApi(inputId, resultId) {
+    const input = document.getElementById(inputId);
+    const resultEl = document.getElementById(resultId);
+    const path = input.value.trim();
+    const url = BASE + (path.startsWith('/') ? path : '/' + path);
+
+    const btn = input.nextElementSibling;
+    btn.disabled = true;
+    btn.textContent = '⏳ Loading...';
+    resultEl.className = 'try-result show';
+    resultEl.style.color = 'var(--text2)';
+    resultEl.textContent = 'Fetching ' + url + ' ...';
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      resultEl.className = 'try-result show';
+      resultEl.style.color = '';
+      resultEl.textContent = JSON.stringify(data, null, 2);
+      showToast('✓ Response diterima!');
+    } catch (e) {
+      resultEl.className = 'try-result show error';
+      resultEl.textContent = '⚠ Error: ' + e.message + '\n\nPastikan server berjalan dan CORS aktif.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '▶ Run';
+    }
+  }
+
+  // ── Smooth scroll nav ───────────────────────────────────────────────────────
+  document.querySelectorAll('.nav-item').forEach(a => {
+    a.addEventListener('click', function(e) {
+      const href = this.getAttribute('href');
+      if (!href.startsWith('#')) return;
+      e.preventDefault();
+      const id = href.slice(1);
+      const el = document.getElementById('card-' + id) || document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!el.classList.contains('open')) toggleCard(id);
+      }
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>
